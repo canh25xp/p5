@@ -42,7 +42,13 @@ function(download_and_extract_p4api)
 
     if(NOT EXISTS "${archive_path}")
       message(STATUS "Download url ${url} to ${archive_path}...")
-      file(DOWNLOAD "${url}" "${archive_path}" SHOW_PROGRESS)
+      file(DOWNLOAD "${url}" "${archive_path}" SHOW_PROGRESS STATUS download_status)
+      list(GET download_status 0 download_code)
+      if(NOT download_code EQUAL 0)
+        file(REMOVE "${archive_path}")
+        list(GET download_status 1 download_error)
+        message(FATAL_ERROR "Failed to download P4API from ${url}: ${download_error}")
+      endif()
     endif()
 
     if(MSVC)
@@ -58,6 +64,11 @@ function(download_and_extract_p4api)
     if(NOT EXISTS "${extract_dir}")
       message(STATUS "Extracting ${archive_name} to ${P4API_VENDOR_DIR}...")
       file(ARCHIVE_EXTRACT INPUT "${archive_path}" DESTINATION "${P4API_VENDOR_DIR}")
+    endif()
+    if(NOT EXISTS "${extract_dir}/include/p4/clientapi.h")
+      message(FATAL_ERROR
+        "P4API archive ${archive_path} did not provide ${extract_dir}/include/p4/clientapi.h. "
+        "The cached archive may contain a different version; remove it or set P4API_VERSION to match.")
     endif()
   endforeach()
 
